@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>استعلام گواهی | آموزشگاه یادینو</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 25px;
+      font-family: Tahoma, sans-serif;
+      background: #f3f1ff;
+      color: #252044;
+    }
+    .card {
+      max-width: 440px;
+      margin: 45px auto;
+      padding: 25px;
+      background: white;
+      border-radius: 18px;
+      box-shadow: 0 8px 30px #00000012;
+    }
+    h2 { text-align: center; color: #6044c5; }
+    .status {
+      text-align: center;
+      padding: 13px;
+      border-radius: 10px;
+      font-weight: bold;
+      margin: 20px 0;
+    }
+    .valid { background: #e4f8eb; color: #14743b; }
+    .revoked { background: #ffe8e8; color: #a32121; }
+    .unknown { background: #fff2d8; color: #805500; }
+    .item {
+      padding: 12px 0;
+      border-bottom: 1px solid #eee;
+      overflow-wrap: anywhere;
+    }
+    .label { color: #777; font-size: 13px; }
+    .value { font-weight: bold; margin-top: 6px; }
+    #message { text-align: center; color: #777; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h2>آموزشگاه یادینو</h2>
+    <p style="text-align:center">سامانهٔ استعلام اصالت گواهی</p>
+
+    <div id="status" class="status unknown">در حال بررسی گواهی...</div>
+    <div id="details"></div>
+    <p id="message"></p>
+  </main>
+
+<script>
+const SUPABASE_URL =
+  "https://xbfwgiqyybguxljrawao.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_iOgXMhfO0MDd0R2ADmeqtQ_yt02v_70";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const statusBox = document.getElementById("status");
+const details = document.getElementById("details");
+const message = document.getElementById("message");
+
+function addItem(label, value) {
+  const item = document.createElement("div");
+  item.className = "item";
+
+  const title = document.createElement("div");
+  title.className = "label";
+  title.textContent = label;
+
+  const content = document.createElement("div");
+  content.className = "value";
+  content.textContent = value || "ثبت نشده";
+
+  item.append(title, content);
+  details.appendChild(item);
+}
+
+async function verify() {
+  const token = new URLSearchParams(location.search).get("token");
+
+  if (!token) {
+    statusBox.textContent = "لینک استعلام نامعتبر است";
+    message.textContent = "شناسهٔ گواهی در آدرس وجود ندارد.";
+    return;
+  }
+
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!uuidPattern.test(token)) {
+    statusBox.textContent = "شناسهٔ گواهی نامعتبر است";
+    return;
+  }
+
+  try {
+    const { data, error } = await client.rpc(
+      "verify_certificate",
+      { p_token: token }
+    );
+
+    if (error) throw error;
+
+    if (!data || data.found !== true) {
+      statusBox.textContent = "گواهی پیدا نشد";
+      message.textContent = "اطلاعاتی برای این شناسه ثبت نشده است.";
+      return;
+    }
+
+    if (data.valid === true) {
+      statusBox.className = "status valid";
+      statusBox.textContent = "این گواهی معتبر است";
+    } else {
+      statusBox.className = "status revoked";
+      statusBox.textContent = "این گواهی باطل شده است";
+    }
+
+    addItem("شماره گواهی", data.certificate_number);
+    addItem("نام دانشجو", data.student_name);
+    addItem("نام دوره", data.course_name);
+
+    const date = data.issued_at
+      ? new Date(data.issued_at).toLocaleDateString("fa-IR")
+      : "ثبت نشده";
+
+    addItem("تاریخ صدور", date);
+
+  } catch (error) {
+    statusBox.textContent = "خطا در استعلام";
+    message.textContent =
+      "ارتباط با سامانه برقرار نشد. لطفاً بعداً دوباره تلاش کنید.";
+    console.error(error);
+  }
+}
+
+verify();
+</script>
+</body>
+</html>
